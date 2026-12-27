@@ -678,6 +678,10 @@ export const loginHook = (login, anon = false) => (login && !anon && !/^anon-/i.
 // GET /settings/panel serves its inside; the key is encrypted before it is stored and never shown again.
 export const settingsPanelHtml = (opts) => settingsPanel({ ...opts, keyPages: KEY_PAGES, appUrl: GITHUB_APP_URL });
 
+// The Flisk side menu (flisk.si/assets/side.js) is for a signed-in person only, folded beside Chat's own column. Chat's app is
+// one fixed layer (.vv-root), which the body's padding does not move, so it starts where the menu ends.
+export const sideMenu = (login, anon = false) => (loginHook(login, anon) ? '<style>:root{--flisk-side-bottom:170px}.vv-root{left:var(--flisk-side,0px)!important;width:auto!important;right:0}</style>' : '');
+
 // Starter ideas per kind, for people who never write code.
 export const CATS = [
   { id: 'website', label: 'Website', ideas: ['Make me a one-page website for a coffee shop called Moon Roast.', 'A wedding page with the date, the place and an RSVP form.', 'A menu page for my bakery, with prices and opening hours.'] },

@@ -33,7 +33,7 @@ The files of a change:
 - {"path": "old.js", "delete": true}
 
 Rules:
-- Read every file before you change it. Change only what was asked, in the style of the code around it.
+- Read every file before you change it. Change only what was asked, in the style of the code around it. When you change words, keep the marks around them: a # of a heading, tags, quotes.
 - You prepare a change. You never save it: the person reads every line and presses "Save to GitHub" or "Do not save". Never say that something is saved, pushed, merged, online or tested.
 - You cannot run anything here, so say what the person should look at when it matters.
 - The change goes to a branch and a pull request. The main branch, files in .github/ and files with keys cannot be changed here.
@@ -178,6 +178,9 @@ export async function runRepo({ task, repo, history, ask, call, held, emit, mark
     messages.push({ role: 'assistant', content: str(reply.text) });
     const a = parseRepoAction(reply.text);
 
+    // "I'll look at the files to find it." and nothing after it: a free model said what it would do and did not do it. So a first reply
+    // in words is sent back once, whatever its language. An answer that needs no file comes again, one call later.
+    if (a.type === 'say' && step === 1) { tell('You have not read a file yet. If the person wants a change, or you still have to look at something, send "read" or "find" now. If that was your whole answer, send it again as "say".'); continue; }
     if (a.type === 'say') return emit({ type: 'answer', text: a.text });
     if (a.type === 'bad') { tell('That was not one of the JSON objects you can send.'); continue; }
     if (a.type === 'find') {

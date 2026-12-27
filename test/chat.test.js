@@ -1602,6 +1602,8 @@ describe('cogito frames on /api/run (server opt-in by Accept; the page asks by d
     expect(frames[0].h).toMatchObject({ v: 1, lvl: 1, ret: 'logged', fmt: 'ndjson' });
     expect(frames.filter((f) => f.s).map((f) => f.s)).toContain('working');
     expect(frames.at(-1).d).toBe(1);
+    // A client that knows only cogito reads the answer too: it is in `a`, not only inside chat's own event.
+    expect(frames.find((f) => 'a' in f).a).toBe(legacy.find((x) => x.type === 'answer').text);
     // Decoding the frames gives chat's own events back: same order, same types, nothing lost.
     const back = frames.map(fromFrame).filter(Boolean);
     expect(back.map((x) => x.type)).toEqual(legacy.map((x) => x.type));
@@ -1623,6 +1625,11 @@ describe('cogito frames on /api/run (server opt-in by Accept; the page asks by d
     expect(out.filter((f) => f.s).map((f) => f.s)).toEqual(['thinking', 'writing']);
     expect(out.filter((f) => 't' in f).map((f) => f.t).join('')).toBe('Hi!');
     expect(out.at(-1)).toEqual({ d: 1, ms: 12, err: 'x' });
+    expect(t.end()).toBe('');   // done was the last frame
+    const bad = cogitoStream({ id: 'r_bad' });
+    bad.encode({ type: 'error', error: 'chat failed' });
+    expect(JSON.parse(bad.end())).toEqual({ e: { c: 'internal', m: 'chat failed' } });
+    expect(JSON.parse(cogitoStream().end()).e.c).toBe('incomplete');
     expect(JSON.parse(t.hello()).h.id).toBe('r_test');
     expect(fromFrame({ s: 'thinking' })).toBeNull();
   });

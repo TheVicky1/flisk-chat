@@ -62,6 +62,7 @@ import { MAX_SHOP_BYTES } from './shop.js';
 import { asksBuild, MAX_TALK_SENTENCES, spokenReply, talkMessages, talkReply, transcribe } from './voice.js';
 export * from './voice.js';
 import { buildOutcome, runEvents, runDetail, sampleRate, sendTrace } from './trace.js';
+import { fromBrowser } from './shared/trace.js';
 import { FIRST_ANSWERS, madeNothing, SHOPS_PER_LOGIN, usageOf, answeredModel, freeModelOpts, limitOf, overBurstLimit, overDailyLimit, overQuota, refundQuota, taskLimitBody } from './limits.js';
 import { claimName, fillPeople, ownsName } from './people.js';
 import { thorGatewayStart, thorGatewayStores } from './connect-thor.js';
@@ -547,6 +548,9 @@ export async function handle(request, env = {}, opts = {}) {
     url.protocol = 'https:';
     return Response.redirect(url.toString(), 301);
   }
+  // A script of the page that fails in the visitor's browser goes to traces.flisk.si (src/shared/trace.js); the rest is src/trace.js.
+  const browser = await fromBrowser(request, { ...env, TRACES: env.TRACES_INTAKE }, { waitUntil: opts.waitUntil });
+  if (browser) return browser;
   if (request.method === 'HEAD' && !/^\/v\/[a-f0-9]{16}\.mp4\/?$/.test(url.pathname)) {
     const res = await handleRequest(new Request(request.url, { method: 'GET', headers: request.headers }), env, opts);
     return new Response(null, { status: res.status, headers: res.headers });

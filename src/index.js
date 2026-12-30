@@ -1,5 +1,6 @@
 import { sharedAI } from './ai-share.js';
 import { DRAWING_DAYS, DRAWING_PATH, drawingResponse, saveDrawings } from './drawings.js';
+import { SITE_FONTS } from './fonts.js';
 import { OG_PNG } from './og.js';
 import { fence } from './safety.js';
 import { TOUCH_PNG_BASE64 } from './icon.js';
@@ -520,7 +521,19 @@ function revalidatableResponse(request, body, etag, headers) {
 const TOUCH_ICON_PNG = Uint8Array.from(atob(TOUCH_PNG_BASE64), (c) => c.charCodeAt(0));
 let touchIconETag;
 
-async function siteResponse(request, row) {
+const siteFontBytes = new Map();
+function siteFont(path) {
+  if (!Object.hasOwn(SITE_FONTS, path)) return null;
+  let bytes = siteFontBytes.get(path);
+  if (!bytes) {
+    const uri = SITE_FONTS[path];
+    bytes = unb64(uri.slice(uri.indexOf(',') + 1));
+    siteFontBytes.set(path, bytes);
+  }
+  return bytes;
+}
+
+async function siteResponse(request, row, origin) {
   // One line that never wraps (a wrapped bar grew to 3 lines on a phone and sat over the page's bottom tabs), and it lets taps through
   // to the page below; only the report link takes taps.
   // A guest's login (anon-<16 hex>) is an internal id, so the bar names only signed-in authors (#584).
@@ -530,9 +543,10 @@ async function siteResponse(request, row) {
   const room = '<style>body{padding-bottom:80px!important}</style>';
   const page = withStorageShim(withKit(row.html));
   const body = /<\/body>/i.test(page) ? page.replace(/<\/body>/i, () => `${room}${bar}</body>`) : page + room + bar;
+  const fontOrigin = new URL(origin || request.url).origin;
   return revalidatableResponse(request, body, await bodyETag(body), {
     'content-type': 'text/html; charset=utf-8',
-    'content-security-policy': "sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox; default-src 'unsafe-inline' data: blob:; connect-src 'none'",
+    'content-security-policy': `sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox; default-src 'unsafe-inline' data: blob:; font-src ${fontOrigin} data:; connect-src 'none'`,
     'x-content-type-options': 'nosniff',
     'x-robots-tag': 'noindex, nofollow',
     'referrer-policy': 'no-referrer',
@@ -602,6 +616,16 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     return out;
   }
 
+  if (request.method === 'GET' && Object.hasOwn(SITE_FONTS, path)) {
+    return new Response(siteFont(path), {
+      headers: {
+        'content-type': 'font/woff2',
+        'cache-control': 'public, max-age=31536000, immutable',
+        'x-content-type-options': 'nosniff',
+        'access-control-allow-origin': '*',
+      },
+    });
+  }
   if (request.method === 'GET' && path === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=86400' } });
   if (request.method === 'GET' && path === '/og.png') return new Response(OG_PNG, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
   if (request.method === 'GET' && path === '/apple-touch-icon.png') {
@@ -745,7 +769,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   if (sm && request.method === 'GET') {
     const row = await env.DB.prepare("SELECT * FROM sites WHERE id = ? AND id NOT LIKE 'shop-%'").bind(sm[1]).first();
     if (!row || (Date.now() - Date.parse(row.created) > SITE_DAYS * 86400_000 && !(await isKept(env, row.id)))) return html(notFoundPage('Page not found', 'This page expired or never existed.'), 404);
-    return siteResponse(request, row);
+    return siteResponse(request, row, origin);
   }
 
   const im = /^\/i\/([a-f0-9]{16})\.(jpg|png|webp|svg)$/.exec(path);
@@ -1502,7 +1526,7 @@ const POST_ROUTES = new Set(['/account/delete', '/alexa', '/github/run-result', 
 const JSON_METHOD_ROUTES = new Set(['/voice', '/settings/data', '/health', '/alexa', '/alexa/voice', '/github/run-result']);
 
 function allowedMethods(path, env) {
-  if (GET_ROUTES.has(path) || path.startsWith('/logo/') || (path.startsWith('/_app/') && appAsset(path))
+  if (GET_ROUTES.has(path) || Object.hasOwn(SITE_FONTS, path) || path.startsWith('/logo/') || (path.startsWith('/_app/') && appAsset(path))
     || /^\/s\/[a-f0-9]{16}$/.test(path) || /^\/i\/[a-f0-9]{16}\.(jpg|png|webp|svg)$/.test(path) || /^\/v\/[a-f0-9]{16}\.mp4$/.test(path) || DRAWING_PATH.test(path)
     || (gatewayOn(env) && /^\/connect\/(?:[a-z0-9-]{1,40}|thor\/(?:start|stores))$/.test(path))) {
     return ['GET', 'HEAD'];

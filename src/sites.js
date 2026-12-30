@@ -12,7 +12,7 @@
 // one there is no contact part, and chat asks for it in the answer. A visitor never reads a note meant for the maker (#586).
 
 import { trimEndChars } from './trim-end.js';
-import { FRAUNCES, INTER, MONO } from './fonts.js';
+import { FONT_URLS } from './fonts.js';
 import { blueprint, cleanData, renderApp } from './app-site.js';
 import { coloursFrom, hexColour } from './colour.js';
 import { cleanTeams, CRM_CSS, crmFacts, crmParts, crmScript } from './crm-site.js';
@@ -462,9 +462,9 @@ function facts(s) {
 }
 
 const FONTS = (looks) =>
-  `@font-face{font-family:Inter;src:url(${INTER}) format("woff2");font-weight:300 600;font-display:swap}` +
+  `@font-face{font-family:Inter;src:url(${FONT_URLS.inter}) format("woff2");font-weight:300 600;font-display:swap}` +
   (looks === 'editorial'
-    ? `@font-face{font-family:Fraunces;src:url(${FRAUNCES}) format("woff2");font-weight:800;font-display:swap}@font-face{font-family:"JetBrains Mono";src:url(${MONO}) format("woff2");font-weight:500;font-display:swap}`
+    ? `@font-face{font-family:Fraunces;src:url(${FONT_URLS.fraunces}) format("woff2");font-weight:800;font-display:swap}@font-face{font-family:"JetBrains Mono";src:url(${FONT_URLS.mono}) format("woff2");font-weight:500;font-display:swap}`
     : '');
 const SANS = 'Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
 const MONOS = '"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace';

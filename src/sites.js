@@ -568,10 +568,11 @@ const RTL_CSS = '*{letter-spacing:0!important}.ticks li{padding-left:0;padding-r
 const BILL_CSS = `.bill{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}.bill label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--line);color:var(--ink);cursor:pointer}.bill label:has(:checked){border-color:var(--ink)}.bill label:has(:focus-visible){outline:2px solid var(--ink);outline-offset:2px}.bill input{width:18px;height:18px;margin:0;accent-color:var(--acc)}
 .yr{display:none}.sec:has(.bill .y:checked) .mo{display:none}.sec:has(.bill .y:checked) .yr{display:block}`;
 
-// The whole page: one self-contained HTML file with its fonts built in, no scripts and no outside requests.
-// photo is a data: URL (from photo.js) or empty; it is written once, as a CSS variable, and used by the hero and the band.
+// The whole page: fonts and generated hero photos are served from cacheable same-origin paths, with no scripts and no outside requests.
+// photo is a data: URL (from photo.js), an /i/<id>.<ext> path (from saveImage), or empty; it is written once, as a CSS variable, and used by the hero and the band.
+const PHOTO_URL = /^(?:data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+|\/i\/[a-f0-9]{16}\.(?:jpg|png|webp))$/;
 export function renderSite(s, photo = '', lang = '') {
-  const hasPhoto = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo);
+  const hasPhoto = PHOTO_URL.test(photo);
   let pageLang = String(lang || '').trim().slice(0, 2).toLowerCase();
   if (!pageLang || pageLang === 'en') pageLang = detectLang([s.title, s.tagline, s.about].filter(Boolean).join(' ')) || pageLang || 'en';
   if (s.layout === 'quiz') return renderQuiz(s, pageLang, esc, s.colour && accentColours(s.colour)[0]);

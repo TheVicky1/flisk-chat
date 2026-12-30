@@ -35,12 +35,28 @@ describe('every layout draws a full page', () => {
       expect(html).toContain('<title>');
       expect(html).toContain('id="contact"');
       expect(html).not.toMatch(/<script/i);
-      // Nothing is loaded from elsewhere: fonts and pictures are built in as data: URLs.
+      // Nothing is loaded from other origins; fonts come from cacheable same-origin /static/fonts/*.woff2 paths (#747).
       expect(html).not.toMatch(/src="https?:|<link|@import|url\(\s*['"]?(https?:|\/\/)/i);
-      expect(html).toContain('url(data:font/woff2;base64,');
+      expect(html).not.toContain('url(data:font/');
+      expect(html).toContain('url(/static/fonts/inter.woff2)');
       expect(bytes(html)).toBeLessThan(MAX_LAYOUT_BYTES);
     });
   }
+
+  test('a small bakery page without inlined fonts stays well under 10 KB (#747)', () => {
+    const html = renderSite(cleanSite(SAMPLES.menu));
+    expect(html).not.toContain('url(data:font/');
+    expect(html).toContain('url(/static/fonts/inter.woff2)');
+    expect(bytes(html)).toBeLessThan(10_000);
+  });
+
+  test('editorial pages reference cached Fraunces and JetBrains Mono fonts without inlining base64 (#747)', () => {
+    const html = renderSite(cleanSite({ ...SAMPLES.menu, look: 'editorial' }));
+    expect(html).not.toContain('url(data:font/');
+    expect(html).toContain('url(/static/fonts/inter.woff2)');
+    expect(html).toContain('url(/static/fonts/fraunces.woff2)');
+    expect(html).toContain('url(/static/fonts/jetbrains-mono.woff2)');
+  });
 
   test('each layout shows its own parts', () => {
     expect(renderSite(cleanSite(SAMPLES.menu))).toContain('Sourdough');

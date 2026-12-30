@@ -2,6 +2,7 @@ import { markMp4 } from '../src/ai-mark.js';
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { answeredModel, handle, overDailyLimit, usageOf, usedToday, publishSite, refundDailyLimit, resetHealthCache, MAX_SITE_BYTES, withStorageShim } from '../src/index.js';
+import { cleanSite, renderSite } from '../src/sites.js';
 import { MAX_LAYOUT_BYTES, parseAction, runTask } from '../src/loop.js';
 import { SYSTEM } from '../src/prompt.js';
 import { modelLabel, resetFallbacks, resolveModel } from '../src/model.js';
@@ -109,6 +110,52 @@ describe('website task end to end', () => {
     expect(text).not.toContain('anon-');
     const author = await publishSite(e, 'octo', '<html><body>hi</body></html>', ORIGIN);
     expect(await (await handle(new Request(author.url), e, {})).text()).toContain('Made with Flisk Chat by @octo · ');
+  });
+
+  test('published pages load fonts from immutable static routes instead of inlining base64 (#747)', async () => {
+    const e = env();
+    const bakery = renderSite(cleanSite({
+      layout: 'menu',
+      title: 'Hearth & Crumb',
+      tagline: 'Small bakery in Ljubljana',
+      about: 'Fresh bread every morning.',
+      sections: [{ name: 'Bread', items: [{ name: 'Sourdough', price: '€4', text: 'Two days of rise.' }] }],
+      hours: ['Mon-Fri 7-15', 'Sat 8-13'],
+    }));
+    const made = await publishSite(e, 'octo', bakery, ORIGIN);
+    const page = await handle(new Request(made.url), e, {});
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).not.toContain('url(data:font/');
+    expect(html).toContain('url(/static/fonts/inter.woff2)');
+    expect(new TextEncoder().encode(html).length).toBeLessThan(10 * 1024);
+    const csp = page.headers.get('content-security-policy');
+    expect(csp).toContain(`font-src ${ORIGIN} data:`);
+    expect(csp).toContain("connect-src 'none'");
+
+    for (const path of ['/static/fonts/inter.woff2', '/static/fonts/fraunces.woff2', '/static/fonts/jetbrains-mono.woff2']) {
+      const getRes = await handle(new Request(`${ORIGIN}${path}`), e, {});
+      expect(getRes.status).toBe(200);
+      expect(getRes.headers.get('content-type')).toBe('font/woff2');
+      expect(getRes.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+      expect(getRes.headers.get('access-control-allow-origin')).toBe('*');
+      expect(getRes.headers.get('x-content-type-options')).toBe('nosniff');
+      const buf = new Uint8Array(await getRes.arrayBuffer());
+      expect(new TextDecoder().decode(buf.slice(0, 4))).toBe('wOF2');
+
+      const headRes = await handle(new Request(`${ORIGIN}${path}`, { method: 'HEAD' }), e, {});
+      expect(headRes.status).toBe(200);
+      expect(headRes.headers.get('content-type')).toBe('font/woff2');
+      expect(headRes.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+      expect((await headRes.arrayBuffer()).byteLength).toBe(0);
+    }
+
+    const postRes = await handle(new Request(`${ORIGIN}/static/fonts/inter.woff2`, { method: 'POST' }), e, {});
+    expect(postRes.status).toBe(405);
+    expect(postRes.headers.get('allow')).toBe('GET, HEAD');
+
+    const missing = await handle(new Request(`${ORIGIN}/static/fonts/missing.woff2`), e, {});
+    expect(missing.status).toBe(404);
   });
 
   test('a site expires after 7 days and unknown ids are 404', async () => {

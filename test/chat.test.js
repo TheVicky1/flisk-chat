@@ -1,7 +1,7 @@
 import { markMp4 } from '../src/ai-mark.js';
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { answeredModel, handle, overDailyLimit, usageOf, usedToday, publishSite, refundDailyLimit, resetHealthCache, MAX_SITE_BYTES, withStorageShim } from '../src/index.js';
+import { answeredModel, handle, overDailyLimit, usageOf, usedToday, publishSite, saveImage, refundDailyLimit, resetHealthCache, MAX_SITE_BYTES, withStorageShim } from '../src/index.js';
 import { cleanSite, renderSite } from '../src/sites.js';
 import { MAX_LAYOUT_BYTES, parseAction, runTask } from '../src/loop.js';
 import { SYSTEM } from '../src/prompt.js';
@@ -131,6 +131,7 @@ describe('website task end to end', () => {
     expect(new TextEncoder().encode(html).length).toBeLessThan(10 * 1024);
     const csp = page.headers.get('content-security-policy');
     expect(csp).toContain(`font-src ${ORIGIN} data:`);
+    expect(csp).toContain(`img-src ${ORIGIN} data: blob:`);
     expect(csp).toContain("connect-src 'none'");
 
     for (const path of ['/static/fonts/inter.woff2', '/static/fonts/fraunces.woff2', '/static/fonts/jetbrains-mono.woff2']) {
@@ -156,6 +157,40 @@ describe('website task end to end', () => {
 
     const missing = await handle(new Request(`${ORIGIN}/static/fonts/missing.woff2`), e, {});
     expect(missing.status).toBe(404);
+  });
+
+  test('published pages serve saved hero photos from /i/<id>.jpg instead of inlining base64 (#825)', async () => {
+    const e = env();
+    const saved = await saveImage(e, 'octo', `data:image/jpeg;base64,/9j/4AAQ${'A'.repeat(2000)}`, 'a coffee shop', ORIGIN);
+    const heroPath = new URL(saved.url).pathname;
+    const landing = renderSite(cleanSite({
+      layout: 'landing',
+      title: 'Moon Roast',
+      tagline: 'Coffee roasted on Tuesdays',
+      about: 'A small roastery.',
+    }), heroPath);
+    const made = await publishSite(e, 'octo', landing, ORIGIN);
+    const page = await handle(new Request(made.url), e, {});
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).toContain(`--photo:url(${heroPath})`);
+    expect(html).not.toContain('data:image/');
+    expect(new TextEncoder().encode(html).length).toBeLessThan(10 * 1024);
+    const csp = page.headers.get('content-security-policy');
+    expect(csp).toContain(`img-src ${ORIGIN} data: blob:`);
+    expect(csp).toContain("connect-src 'none'");
+
+    const imgGet = await handle(new Request(saved.url), e, {});
+    expect(imgGet.status).toBe(200);
+    expect(imgGet.headers.get('content-type')).toBe('image/jpeg');
+    expect(imgGet.headers.get('cache-control')).toBe('public, max-age=604800, immutable');
+    expect(imgGet.headers.get('x-ai-generated')).toBe('true');
+    expect(imgGet.headers.get('cross-origin-resource-policy')).toBeNull();
+    expect((await imgGet.arrayBuffer()).byteLength).toBeGreaterThan(0);
+
+    const imgHead = await handle(new Request(saved.url, { method: 'HEAD' }), e, {});
+    expect(imgHead.status).toBe(200);
+    expect((await imgHead.arrayBuffer()).byteLength).toBe(0);
   });
 
   test('a site expires after 7 days and unknown ids are 404', async () => {

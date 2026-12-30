@@ -543,10 +543,10 @@ async function siteResponse(request, row, origin) {
   const room = '<style>body{padding-bottom:80px!important}</style>';
   const page = withStorageShim(withKit(row.html));
   const body = /<\/body>/i.test(page) ? page.replace(/<\/body>/i, () => `${room}${bar}</body>`) : page + room + bar;
-  const fontOrigin = new URL(origin || request.url).origin;
+  const assetOrigin = new URL(origin || request.url).origin;
   return revalidatableResponse(request, body, await bodyETag(body), {
     'content-type': 'text/html; charset=utf-8',
-    'content-security-policy': `sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox; default-src 'unsafe-inline' data: blob:; font-src ${fontOrigin} data:; connect-src 'none'`,
+    'content-security-policy': `sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox; default-src 'unsafe-inline' data: blob:; font-src ${assetOrigin} data:; img-src ${assetOrigin} data: blob:; connect-src 'none'`,
     'x-content-type-options': 'nosniff',
     'x-robots-tag': 'noindex, nofollow',
     'referrer-policy': 'no-referrer',

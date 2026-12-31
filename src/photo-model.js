@@ -34,10 +34,10 @@ export const PHOTO_WORKERS_MS = 240_000;
 // answer: a model's own "busy" or "used up" passes through and is not asked twice.
 const HOMEWORK_URL = 'https://inference.flisk.si/homework';
 export function homeworkFetch(env, direct) {
-  if (!env.HOMEWORK) return direct;
+  if (!env.HOMEWORK_AI) return direct;
   return async (url, init) => {
     try {
-      const res = await env.HOMEWORK.fetch(HOMEWORK_URL, init);
+      const res = await env.HOMEWORK_AI.fetch(HOMEWORK_URL, init);
       if (!res.headers.has('x-inference-error')) return res;
       console.warn('homework through inference:', res.status);
     } catch (e) {
@@ -48,9 +48,9 @@ export function homeworkFetch(env, direct) {
   };
 }
 async function workersRun(env, input) {
-  if (env.HOMEWORK) {
+  if (env.HOMEWORK_AI) {
     try {
-      const res = await env.HOMEWORK.fetch(HOMEWORK_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: PHOTO_WORKERS_AI, ...input }) });
+      const res = await env.HOMEWORK_AI.fetch(HOMEWORK_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: PHOTO_WORKERS_AI, ...input }) });
       if (res.ok) return input.stream && /event-stream/.test(res.headers.get('content-type') || '') ? res.body : await res.json();
       console.warn('homework through inference:', res.status);
       if (!env.AI) throw new Error(`inference answered ${res.status}`);
@@ -67,7 +67,7 @@ export function photoModel(env, fetchImpl = fetch, { id = '', trace = () => {}, 
   const workersFull = async () => (await overDailyLimit(id || 'nobody', { cache: env.LIMIT_CACHE, db: env.DB, limit: PHOTO_WORKERS_PER_PERSON, scope: 'photo-ai-person' }))
     || overDailyLimit('everyone', { cache: env.LIMIT_CACHE, db: env.DB, limit: PHOTO_WORKERS_PER_DAY, scope: 'photo-ai' });
   const viaWorkers = async (messages, onDelta) => {
-    if (!env.AI && !env.HOMEWORK) return { error: 'no Workers AI binding', kind: 'provider' };
+    if (!env.AI && !env.HOMEWORK_AI) return { error: 'no Workers AI binding', kind: 'provider' };
     if (await workersFull()) return { error: 'the photo share of Workers AI is used up for today', kind: 'limit' };
     // Words go out as they are written: this model takes about a minute a page, and a minute of nothing reads as broken.
     if (typeof onDelta === 'function') {

@@ -82,7 +82,7 @@ entrypoint = "Judge"
 
 # Photos of homework (ADR 0037), the same way.
 [[services]]
-binding = "HOMEWORK"
+binding = "HOMEWORK_AI"
 service = "flisk-inference"
 entrypoint = "Homework"
 

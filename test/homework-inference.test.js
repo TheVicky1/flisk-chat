@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { homeworkFetch } from '../src/photo-model.js';
 
 const direct = () => { const asked = []; return { asked, fetch: async () => { asked.push(1); return new Response('direct'); } }; };
-const through = (res) => ({ HOMEWORK: { fetch: async () => res() } });
+const through = (res) => ({ HOMEWORK_AI: { fetch: async () => res() } });
 
 test('homework is asked through inference, and a model that is busy is not asked twice', async () => {
   const d = direct();

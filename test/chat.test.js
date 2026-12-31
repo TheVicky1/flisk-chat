@@ -480,7 +480,7 @@ describe('the two pickers', () => {
     expect(app).toContain('name="sb" value="daytona"');
     expect(app).not.toContain('name="sb" value="e2b"');
     expect(app).toMatch(/E2B<\/span><a class="cbtn" href="#setup">Connect<\/a>/);
-    expect(app).toMatch(/Blaxel<\/span><a class="cbtn" href="https:\/\/fleet\.flisk\.si\/console\?section=providers"/);
+    expect(app).toMatch(/Blaxel<\/span><a class="cbtn" href="https:\/\/fleet\.flisk\.si\/providers"/);
     expect(app).toContain('<img src="data:image/svg+xml;base64,');
     for (const m of app.matchAll(/<script>([\s\S]*?)<\/script[^>]*>/gi)) expect(() => new Function(m[1])).not.toThrow();
   });
@@ -599,7 +599,7 @@ import { appPage as appPageUi } from '../src/page.js';
 test('app page shows history, key management, voice and the video category', () => {
   const page = appPageUi({ login: 'ann', connected: ['upstash'] });
   expect(page).toContain('id="hist"');
-  expect(page).toContain('fleet.flisk.si/console?section=providers');
+  expect(page).toContain('fleet.flisk.si/providers');
   expect(page).toContain('Voice talk');
   expect(page).toContain('id="voice"');
   expect(page).toContain('id="mic"');

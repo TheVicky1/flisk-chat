@@ -70,6 +70,7 @@ When you ask about the code of a project in Platform, Chat reads the list of fil
 - A computer, when a task needs one: fleet.flisk.si, and the computer provider it starts (for example Daytona or E2B). It sees the commands and files of that task.
 - Search and facts, when a question needs them: search.flisk.si (search words, which it passes on to sources such as Wikipedia, GitHub, arXiv, DuckDuckGo and, through our own SearXNG, other web search engines), Wikipedia, Open-Meteo (a place name), and for a signed-in person connectors.flisk.si for weather, maps, search, GitHub, Linear and the rest.
 - Pictures: Cloudflare Workers AI (FLUX) and, when it cannot draw, image.pollinations.ai. The text that describes the picture goes there.
+- Reading a picture (alt text, text from a photo): it goes to Flisk Inference, where a model on Cloudflare Workers AI reads it. It is not kept there.
 - Voice: what you say goes to Flisk Inference (inference.flisk.si), where Cloudflare Workers AI turns it into text. It is not kept there. What is read aloud goes to a speech service (Microsoft's, through the voice library chat uses).
 - Sign-in: login.flisk.si and GitHub. Chat also asks GitHub's public API for the account number and age behind a login name it already stores.
 - Counting visits: the page loads a counter from flisk.sh and sends page views to analytics.flisk.si. It also counts, by a fixed name and never with your words, that the card about Flisk Code was shown and which of its buttons was pressed.

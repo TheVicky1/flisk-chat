@@ -331,11 +331,25 @@ const JEV_QUESTIONS = {
   },
 };
 const SURELY_PICTURE = /^\s*(?:please\s+)?(?:(?:draw|paint|sketch)\s+(?:me\s+|us\s+)?(?:an?|the|my|some)\b|(?:draw|make|create|generate)\s+(?:me\s+|us\s+)?an?\s+(?:picture|photo|image|drawing|illustration)\s+of\b)/i;
+// The classifier, through inference first. The direct call stays as its backup (ADR 0025).
+async function judge(env, input) {
+  if (env.JUDGE) {
+    try {
+      const res = await env.JUDGE.fetch('https://inference.flisk.si/judge', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input), signal: AbortSignal.timeout(HELPER_MS) });
+      if (res.ok) return await res.json();
+      console.warn('classifier through inference:', res.status);
+    } catch (e) {
+      console.warn('classifier through inference:', String(e?.message || e).slice(0, 200));
+    }
+  }
+  return env.AI.run(JEV_MODEL, input);
+}
+
 export function imageIntent(env) {
   if (!env?.AI) return null;
   return async (task) => {
     try {
-      const j = await env.AI.run(JEV_MODEL, { state: String(task).slice(0, 600), questions: JEV_QUESTIONS });
+      const j = await judge(env, { state: String(task).slice(0, 600), questions: JEV_QUESTIONS });
       const a = j?.answers?.wants;
       if (a?.type === 'choice' && (a.choice === 'image' || a.choice === 'other')) return a.choice === 'image' && Number(a.confidence) >= JEV_MIN_CONFIDENCE ? 'image' : 'other';
     } catch (e) {
@@ -371,7 +385,7 @@ export function decide(env) {
   if (!env?.AI) return null;
   return async (task, { needLang = true } = {}) => {
     try {
-      const j = await withDeadline(env.AI.run(JEV_MODEL, { state: String(task).slice(0, 300), questions: needLang ? DECIDE_QUESTIONS : TYPE_Q }), HELPER_MS, 'Jev');
+      const j = await withDeadline(judge(env, { state: String(task).slice(0, 300), questions: needLang ? DECIDE_QUESTIONS : TYPE_Q }), HELPER_MS, 'Jev');
       const pick = (k) => { const a = j?.answers?.[k]; return a?.type === 'choice' && typeof a.choice === 'string' ? { choice: a.choice, confidence: Number(a.confidence) || 0 } : null; };
       const l = pick('lang'), t = pick('type');
       const out = {
@@ -391,7 +405,7 @@ export function gradeReply(env) {
   if (!env?.AI) return null;
   return async (task, answer) => {
     try {
-      const j = await withDeadline(env.AI.run(JEV_MODEL, { state: `ASK: ${String(task).slice(0, 300)}\nREPLY: ${String(answer).slice(0, 600)}`, questions: GRADE_QUESTIONS }), HELPER_MS, 'Jev');
+      const j = await withDeadline(judge(env, { state: `ASK: ${String(task).slice(0, 300)}\nREPLY: ${String(answer).slice(0, 600)}`, questions: GRADE_QUESTIONS }), HELPER_MS, 'Jev');
       const a = j?.answers?.verdict;
       if (a?.type !== 'choice' || !(a.choice === 'good' || a.choice in BAD_REPLIES)) return null;
       return { verdict: a.choice, confidence: Number(a.confidence) || 0, bad: a.choice !== 'good' && Number(a.confidence) >= 0.8 };
